@@ -14,14 +14,14 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\r\n", "\n").strip())
 
 
-def align(records: Iterable[CorpusRecord], source_lang: str = "en", target_lang: str = "fr") -> list[Alignment]:
+def align(records: Iterable[CorpusRecord], source_lang: str = "en", target_lang: str = "nl") -> list[Alignment]:
     records = list(records)
     en = [r for r in records if r.language == source_lang]
-    target_lang = canonical_language(target_lang or "fr")
-    fr = [r for r in records if r.language == target_lang]
+    target_lang = canonical_language(target_lang or "nl")
+    tgt = [r for r in records if r.language == target_lang]
     by_qid: dict[tuple[str, str], list[CorpusRecord]] = defaultdict(list)
     by_text: dict[tuple[str, str], list[CorpusRecord]] = defaultdict(list)
-    for r in fr:
+    for r in tgt:
         if r.qid:
             by_qid[(r.game, r.qid)].append(r)
         if r.english:

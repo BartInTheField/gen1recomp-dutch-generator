@@ -33,7 +33,7 @@ from .engine_scope import classify_callsites, load_scope, coverage_metadata
 SCHEMA = "gen1recomp-translation-mods/engine-backlog"
 VERSION = 1
 _CALL_RE = re.compile(r"\bStrings(?:\.source)?\s*\(")
-_LANGUAGE_CODES = {"fr", "de", "es", "it", "nl", "ja-Hrkt"}
+_LANGUAGE_CODES = {"nl"}
 
 
 def _strip_lua_comments(text: str) -> str:
@@ -521,7 +521,7 @@ def run_backlog(root: str | Path = ROOT, language: str | None = None, **kwargs: 
     """Write the private JSON/Markdown backlog reports and return the report."""
     root = Path(root)
     if language is None:
-        language = project_config(root).get("corpus", {}).get("target_lang", "fr")
+        language = project_config(root).get("corpus", {}).get("target_lang", "nl")
     report = analyze_engine_backlog(language, root=root, **kwargs)
     output = root / ".cache" / "audit" / "engine-backlog"
     output.mkdir(parents=True, exist_ok=True)

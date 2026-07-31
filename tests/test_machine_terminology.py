@@ -28,45 +28,31 @@ def rows(language, technical, hidden, quantity="×01@"):
 
 
 class MachineTerminologyTests(unittest.TestCase):
-    def test_fr_prefixes_and_ascii_numbers_are_corpus_derived(self):
-        output, report = join_catalogs(rows("fr", "CT", "CS"), worksheets(
+    def test_nl_prefixes_and_ascii_numbers_are_corpus_derived(self):
+        output, report = join_catalogs(rows("nl", "TM", "HM"), worksheets(
             WorksheetEntry("TM_BIDE", "TM34", "item_names"), WorksheetEntry("HM_CUT", "HM01", "item_names")
-        ), "fr")
-        self.assertEqual(output["item_names"], {"TM_BIDE": "CT34", "HM_CUT": "CS01"})
+        ), "nl")
+        self.assertEqual(output["item_names"], {"TM_BIDE": "TM34", "HM_CUT": "HM01"})
         self.assertEqual(report["machine_display"]["number_style"], "ascii")
         self.assertEqual(report["machine_display"]["anchors"]["technical_prefix"]["status"], "ok")
 
-    def test_de_and_ja_number_style(self):
-        de, _ = join_catalogs(rows("de", "TM", "HM"), worksheets(WorksheetEntry("TM_BIDE", "TM34", "item_names")), "de")
-        ja, report = join_catalogs(rows("ja-Hrkt", "わざマシン", "ひでんマシン", "×０１@"), worksheets(WorksheetEntry("TM_BIDE", "TM34", "item_names")), "ja-Hrkt")
-        self.assertEqual(de["item_names"]["TM_BIDE"], "TM34")
-        self.assertEqual(ja["item_names"]["TM_BIDE"], "わざマシン３４")
-        self.assertEqual(report["machine_display"]["number_style_status"], "style_proven_fullwidth")
-
-    def test_es_and_it_prefixes_are_not_language_hardcoded(self):
-        for language, technical, hidden in (("es", "MT", "MO"), ("it", "MT", "MN")):
-            output, report = join_catalogs(rows(language, technical, hidden), worksheets(
-                WorksheetEntry("TM_BIDE", "TM34", "item_names"), WorksheetEntry("HM_CUT", "HM01", "item_names")
-            ), language)
-            self.assertEqual(output["item_names"], {"TM_BIDE": f"{technical}34", "HM_CUT": f"{hidden}01"})
-            self.assertEqual(report["machine_display"]["status"], "ready")
 
     def test_missing_or_ambiguous_prefix_does_not_create_coverage(self):
-        missing, missing_report = join_catalogs(rows("es", "", "HM"), worksheets(WorksheetEntry("TM_BIDE", "TM34", "item_names")), "es")
+        missing, missing_report = join_catalogs(rows("nl", "", "HM"), worksheets(WorksheetEntry("TM_BIDE", "TM34", "item_names")), "nl")
         self.assertEqual(missing["item_names"]["TM_BIDE"], "")
         self.assertEqual(missing_report["unmatched"]["item_names"], ["TM_BIDE"])
-        ambiguous_rows = rows("it", "TM", "HM") + [
+        ambiguous_rows = rows("nl", "TM", "HM") + [
             # A duplicate anchor is intentionally rejected as ambiguous.
-            align([CorpusRecord("rb.names.TechnicalPrefix", "en", "TM"), CorpusRecord("rb.names.TechnicalPrefix", "it", "TM2")], target_lang="it")[0]
+            align([CorpusRecord("rb.names.TechnicalPrefix", "en", "TM"), CorpusRecord("rb.names.TechnicalPrefix", "nl", "TM2")], target_lang="nl")[0]
         ]
-        ambiguous, report = join_catalogs(ambiguous_rows, worksheets(WorksheetEntry("TM_BIDE", "TM34", "item_names")), "it")
+        ambiguous, report = join_catalogs(ambiguous_rows, worksheets(WorksheetEntry("TM_BIDE", "TM34", "item_names")), "nl")
         self.assertEqual(ambiguous["item_names"]["TM_BIDE"], "")
         self.assertEqual(report["machine_display"]["anchors"]["technical_prefix"]["status"], "qid_ambiguous")
 
     def test_unproven_quantity_style_does_not_create_coverage(self):
-        output, report = join_catalogs(rows("it", "MT", "MS", quantity="quantità"), worksheets(
+        output, report = join_catalogs(rows("nl", "MT", "MS", quantity="hoeveelheid"), worksheets(
             WorksheetEntry("TM_BIDE", "TM34", "item_names")
-        ), "it")
+        ), "nl")
         self.assertEqual(output["item_names"]["TM_BIDE"], "")
         self.assertEqual(report["unmatched"]["item_names"], ["TM_BIDE"])
         self.assertEqual(report["machine_display"]["status"], "fallback")
@@ -81,13 +67,13 @@ class MachineTerminologyTests(unittest.TestCase):
 
     def test_role_mismatch_falls_back_per_family(self):
         bad_technical = align([
-            CorpusRecord("rb.names.TechnicalPrefix", "en", "WRONG"), CorpusRecord("rb.names.TechnicalPrefix", "de", "TM"),
-            CorpusRecord("rb.names.HiddenPrefix", "en", "HM"), CorpusRecord("rb.names.HiddenPrefix", "de", "VM"),
-            CorpusRecord("rb.list_menu.InitialQuantityText", "en", "×01@"), CorpusRecord("rb.list_menu.InitialQuantityText", "de", "×01@"),
-        ], target_lang="de")
+            CorpusRecord("rb.names.TechnicalPrefix", "en", "WRONG"), CorpusRecord("rb.names.TechnicalPrefix", "nl", "TM"),
+            CorpusRecord("rb.names.HiddenPrefix", "en", "HM"), CorpusRecord("rb.names.HiddenPrefix", "nl", "VM"),
+            CorpusRecord("rb.list_menu.InitialQuantityText", "en", "×01@"), CorpusRecord("rb.list_menu.InitialQuantityText", "nl", "×01@"),
+        ], target_lang="nl")
         output, report = join_catalogs(bad_technical, worksheets(
             WorksheetEntry("TM_BIDE", "TM34", "item_names"), WorksheetEntry("HM_CUT", "HM01", "item_names")
-        ), "de")
+        ), "nl")
         self.assertEqual(output["item_names"]["TM_BIDE"], "")
         self.assertEqual(output["item_names"]["HM_CUT"], "VM01")
         self.assertEqual(report["machine_display"]["technical_status"], "role_mismatch")

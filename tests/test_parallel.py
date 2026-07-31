@@ -23,7 +23,7 @@ class ParallelCorpusTests(unittest.TestCase):
     def test_cardinality_is_strict(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for name, text in (("qid", "a\nb\n"), ("en", "A\n"), ("fr", "Un\n")):
+            for name, text in (("qid", "a\nb\n"), ("en", "A\n"), ("nl", "Un\n")):
                 (root / f"{name}_msg.txt").write_text(text, encoding="utf-8")
             with self.assertRaises(ValueError):
                 read_parallel_redblue(root)

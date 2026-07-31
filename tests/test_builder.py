@@ -19,7 +19,7 @@ class BuilderTests(unittest.TestCase):
     def test_absent_rom_path_config_is_empty(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = load_rom_paths(Path(directory) / "rom_paths.toml")
-        self.assertEqual(paths, {"rom": {}, "localized": {}})
+        self.assertEqual(paths, {"rom": {}})
 
     def test_partial_config_resolves_relative_quoted_and_tilde_paths(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -27,27 +27,12 @@ class BuilderTests(unittest.TestCase):
             config = root / "config" / "rom_paths.toml"
             config.parent.mkdir()
             config.write_text(
-                "[rom]\nred = '../roms/Red.gb'\n"
-                "[localized]\nfr = '~/French.gb'\n",
+                "[rom]\nred = '../roms/Red.gb'\nblue = '~/Blue.gb'\n",
                 encoding="utf-8",
             )
             paths = load_rom_paths(config)
         self.assertEqual(paths["rom"]["red"], (root / "roms" / "Red.gb").resolve())
-        self.assertEqual(paths["localized"]["fr"], (Path.home() / "French.gb").resolve())
-        self.assertNotIn("blue", paths["rom"])
-
-    def test_full_config_accepts_supported_localized_languages(self):
-        with tempfile.TemporaryDirectory() as directory:
-            config = Path(directory) / "rom_paths.toml"
-            config.write_text(
-                "[rom]\nred = \"red.gb\"\nblue = \"blue.gb\"\n"
-                "[localized]\nfr = \"fr.gb\"\nde = \"de.gb\"\n"
-                "es = \"es.gb\"\nit = \"it.gb\"\n",
-                encoding="utf-8",
-            )
-            paths = load_rom_paths(config)
-        self.assertEqual(set(paths["rom"]), {"red", "blue"})
-        self.assertEqual(set(paths["localized"]), {"fr", "de", "es", "it"})
+        self.assertEqual(paths["rom"]["blue"], (Path.home() / "Blue.gb").resolve())
 
     def test_windows_literal_path_is_parsed_without_posix_absolute_assumption(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -66,7 +51,7 @@ class BuilderTests(unittest.TestCase):
         cases = {
             "malformed": ("[rom\nred = 'x'", "Unable to load ROM path configuration"),
             "unknown key": ("[rom]\ngreen = 'x'", "Unsupported keys in [rom]: green"),
-            "unknown localized": ("[localized]\nja-Hrkt = 'x'", "Unsupported keys in [localized]: ja-Hrkt"),
+            "unknown section": ("[localized]\nfr = 'x'", "Unsupported ROM path configuration keys: localized"),
             "wrong type": ("[rom]\nred = 1", "[rom].red must be a string path."),
             "wrong table": ("rom = 'red.gb'", "[rom] must be a TOML table."),
         }
@@ -135,24 +120,15 @@ class BuilderTests(unittest.TestCase):
                 )
             self.assertEqual(result, replacement.resolve())
 
-    def test_japanese_does_not_consult_localized_config(self):
+    def test_main_autoloads_red_blue_rom_paths(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            localized = root / "japanese.gb"
-            localized.write_bytes(b"rom")
-            paths = {"rom": {}, "localized": {"fr": localized}}
-            from pipeline.rom_paths import configured_path
-            self.assertIsNone(configured_path(paths, "localized", "ja-Hrkt"))
-
-    def test_main_autoloads_red_blue_and_selected_localized_key(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            red, blue, fr, de = (root / name for name in ("red.gb", "blue.gb", "fr.gb", "de.gb"))
-            for rom in (red, blue, fr, de):
+            red, blue = (root / name for name in ("red.gb", "blue.gb"))
+            for rom in (red, blue):
                 rom.write_bytes(b"rom")
-            configured = {"rom": {"red": red, "blue": blue}, "localized": {"fr": fr, "de": de}}
+            configured = {"rom": {"red": red, "blue": blue}}
             prompts = []
-            answers = iter(("", "", "2", ""))
+            answers = iter(("", "", "1"))
             events = []
 
             def input_fn(prompt):
@@ -162,45 +138,19 @@ class BuilderTests(unittest.TestCase):
             def verify(path, version):
                 events.append(("verify", version, path))
 
-            def validate(path):
-                events.append(("localized", path))
-
             with (
                 patch.object(builder, "check_prerequisites", return_value="luajit"),
                 patch.object(builder, "load_rom_paths", return_value=configured) as load,
                 patch.object(builder, "configured_path", wraps=builder.configured_path) as configured_lookup,
                 patch.object(builder, "verify_rom", side_effect=verify),
-                patch.object(builder, "validate_localized_rom", side_effect=validate),
                 patch.object(builder, "_confirm", return_value=True),
                 patch.object(builder, "build", return_value=root / "out.zip"),
             ):
                 self.assertEqual(builder.main(input_fn), 0)
             load.assert_called_once_with(builder.ROOT / "config" / "rom_paths.toml")
             self.assertEqual([call.args for call in configured_lookup.call_args_list],
-                             [(configured, "rom", "red"), (configured, "rom", "blue"), (configured, "localized", "de")])
-            self.assertEqual([event[0:2] for event in events], [("verify", "red"), ("verify", "blue"), ("localized", de)])
-            self.assertTrue(any(str(de) in prompt for prompt in prompts))
-            self.assertFalse(any(str(fr) in prompt for prompt in prompts))
-
-    def test_main_japanese_does_not_consult_localized_config(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            red, blue, fr = (root / name for name in ("red.gb", "blue.gb", "fr.gb"))
-            for rom in (red, blue, fr):
-                rom.write_bytes(b"rom")
-            configured = {"rom": {"red": red, "blue": blue}, "localized": {"fr": fr}}
-            answers = iter(("", "", "5"))
-            with (
-                patch.object(builder, "check_prerequisites", return_value="luajit"),
-                patch.object(builder, "load_rom_paths", return_value=configured),
-                patch.object(builder, "configured_path", wraps=builder.configured_path) as configured_lookup,
-                patch.object(builder, "verify_rom"),
-                patch.object(builder, "_confirm", return_value=True),
-                patch.object(builder, "build", return_value=root / "out.zip"),
-            ):
-                self.assertEqual(builder.main(lambda prompt: next(answers)), 0)
-            self.assertEqual([call.args for call in configured_lookup.call_args_list],
                              [(configured, "rom", "red"), (configured, "rom", "blue")])
+            self.assertEqual([event[0:2] for event in events], [("verify", "red"), ("verify", "blue")])
 
     def test_project_version_comes_from_pyproject(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -212,54 +162,11 @@ class BuilderTests(unittest.TestCase):
 
     def test_language_menu(self):
         with patch("builtins.print"):
-            self.assertEqual(builder._prompt_language(lambda _: "5"), ("nl", "Dutch"))
-            self.assertEqual(builder._prompt_language(lambda _: "6"), ("ja-Hrkt", "Japanese"))
+            self.assertEqual(builder._prompt_language(lambda _: "1"), ("nl", "Dutch"))
 
     def test_invalid_language_menu(self):
         with patch("builtins.print"), self.assertRaises(builder.BuildError):
             builder._prompt_language(lambda _: "99")
-
-    def test_french_build_requires_localized_font_rom(self):
-        with (
-            patch.object(builder, "verify_rom"),
-            self.assertRaisesRegex(builder.BuildError, "French Pokémon Red or Blue"),
-        ):
-            builder.build(
-                Path("red.gb"), Path("blue.gb"), "fr", "French", "luajit"
-            )
-
-    def test_western_languages_require_localized_font_rom(self):
-        with (
-            patch.object(builder, "verify_rom"),
-            self.assertRaisesRegex(builder.BuildError, "German Pokémon Red or Blue"),
-        ):
-            builder.build(
-                Path("red.gb"),
-                Path("blue.gb"),
-                "de",
-                "German",
-                "luajit",
-            )
-
-    def test_japanese_rejects_localized_font_rom(self):
-        with (
-            patch.object(builder, "verify_rom"),
-            self.assertRaisesRegex(builder.BuildError, "not yet supported for Japanese"),
-        ):
-            builder.build(
-                Path("red.gb"), Path("blue.gb"), "ja-Hrkt", "Japanese", "luajit",
-                localized_rom=Path("japanese.gb"),
-            )
-
-    def test_japanese_language_warning(self):
-        output = io.StringIO()
-        with redirect_stdout(output):
-            builder._print_language_warning("ja")
-        self.assertIn(
-            "Japanese localized-font extraction is not supported",
-            output.getvalue(),
-        )
-        self.assertIn("No Japanese ROM will be requested", output.getvalue())
 
     def test_dutch_language_warning(self):
         output = io.StringIO()
@@ -268,23 +175,12 @@ class BuilderTests(unittest.TestCase):
         self.assertIn("authored corpus overlay", output.getvalue())
         self.assertIn("Localized-font", output.getvalue())
 
-    def test_other_languages_have_no_display_warning(self):
-        output = io.StringIO()
-        with redirect_stdout(output):
-            builder._print_language_warning("fr")
-        self.assertEqual(output.getvalue(), "")
-
-    def test_override_defaults_use_french_root_and_language_subdirectories(self):
+    def test_override_defaults_use_language_subdirectories(self):
         self.assertEqual(
-            builder._override_path("fr", "overrides.json"),
-            builder.ROOT / "overrides" / "overrides.json",
+            builder._override_path("nl", "overrides.json"),
+            builder.ROOT / "overrides" / "nl" / "overrides.json",
         )
-        self.assertEqual(
-            builder._override_path("es", "engine_overrides.json"),
-            builder.ROOT / "overrides" / "es" / "engine_overrides.json",
-        )
-        self.assertTrue(builder._override_path("fr", "overrides.json").is_file())
-        self.assertTrue(builder._override_path("it", "engine_overrides.json").is_file())
+        self.assertTrue((builder.ROOT / "overrides" / "nl" / "overrides.json").is_file())
 
     def test_legacy_review_directory_is_not_present(self):
         self.assertFalse((builder.ROOT / "review").exists())

@@ -16,23 +16,19 @@ from .model import CorpusRecord
 
 _TEXT_KEYS = ("text", "translation", "value", "line", "content", "string")
 _QID_KEYS = ("qid", "q_id", "id", "key", "label", "pointer", "address")
-_LANG_RE = re.compile(r"(?:^|[-_.])(en|eng|fr|fra|french|english|de|deu|german|es|spa|spanish|it|ita|italian|nl|nld|dut|dutch|nederlands|ja|ja-hrkt|jpn|japanese)(?:$|[-_.])", re.I)
+_LANG_RE = re.compile(r"(?:^|[-_.])(en|eng|english|nl|nld|dut|dutch|nederlands)(?:$|[-_.])", re.I)
 _GAME_RE = re.compile(r"(?:^|[-_.])(red|blue|redblue)(?:$|[-_.])", re.I)
 _VERSION_SUFFIX = re.compile(r"\^(RG|R|G|B)(?=\.|$)")
 
 
 def canonical_language(value: Any, default: str = "en") -> str:
     value = str(value or "").lower()
-    if value in {"fr", "fra", "french", "français", "francais"}:
-        return "fr"
     if value in {"en", "eng", "english"}:
         return "en"
-    if value in {"de", "deu", "german", "deutsch"}: return "de"
-    if value in {"es", "spa", "spanish", "español", "espanol"}: return "es"
-    if value in {"it", "ita", "italian", "italiano"}: return "it"
-    if value in {"ja", "jpn", "japanese", "ja-hrkt", "ja_hrkt", "ja.hrkt"}: return "ja-Hrkt"
-    if value in {"nl", "nld", "dut", "dutch", "nederlands"}: return "nl"
-    if value: return str(value)
+    if value in {"nl", "nld", "dut", "dutch", "nederlands"}:
+        return "nl"
+    if value:
+        return str(value)
     return default
 
 
@@ -54,7 +50,7 @@ def _game(value: Any, path: Path) -> str:
     return "red"
 
 
-def _records(value: Any, path: Path, inherited: dict[str, Any] | None = None, target_lang: str = "fr") -> Iterable[CorpusRecord]:
+def _records(value: Any, path: Path, inherited: dict[str, Any] | None = None, target_lang: str = "nl") -> Iterable[CorpusRecord]:
     inherited = inherited or {}
     if isinstance(value, list):
         for item in value:
@@ -102,7 +98,7 @@ def _records(value: Any, path: Path, inherited: dict[str, Any] | None = None, ta
                        metadata=metadata)
 
 
-def read_file(path: str | Path, target_lang: str = "fr") -> list[CorpusRecord]:
+def read_file(path: str | Path, target_lang: str = "nl") -> list[CorpusRecord]:
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix in {".jsonl", ".ndjson"}:
@@ -120,7 +116,7 @@ def read_file(path: str | Path, target_lang: str = "fr") -> list[CorpusRecord]:
     return []
 
 
-def read_parallel_redblue(directory: str | Path, target_lang: str = "fr") -> list[CorpusRecord]:
+def read_parallel_redblue(directory: str | Path, target_lang: str = "nl") -> list[CorpusRecord]:
     """Read the canonical poke-corpus RedBlue parallel message files.
 
     Each file is UTF-8 and has exactly one logical entry per line.  We keep
@@ -151,13 +147,13 @@ def read_parallel_redblue(directory: str | Path, target_lang: str = "fr") -> lis
         base_qid = qid[:suffix_match.start()] if suffix_match else qid
         metadata = {"version_suffix": suffix or None, "version_scope": scope, "base_qid": base_qid, "line": index + 1, "format": "parallel-msg"}
         result.append(CorpusRecord(qid, "en", english, scope, str(paths["en"]), metadata=metadata))
-        # English is retained on the French record to make exact fallback
+        # English is retained on the target record to make exact fallback
         # auditable even when a qid is absent in future corpus revisions.
         result.append(CorpusRecord(qid, target_lang, translation, scope, str(paths[target_file_lang]), english=english, metadata=metadata.copy()))
     return result
 
 
-def load_corpus(root: str | Path, target_lang: str = "fr") -> list[CorpusRecord]:
+def load_corpus(root: str | Path, target_lang: str = "nl") -> list[CorpusRecord]:
     root = Path(root)
     if root.is_dir() and (root / "qid_msg.txt").is_file():
         return read_parallel_redblue(root, target_lang)
@@ -168,7 +164,7 @@ def load_corpus(root: str | Path, target_lang: str = "fr") -> list[CorpusRecord]
     return records
 
 
-def parse_redblue(root: str | Path, target_lang: str = "fr") -> list[CorpusRecord]:
+def parse_redblue(root: str | Path, target_lang: str = "nl") -> list[CorpusRecord]:
     """Parse RedBlue exports while retaining qids and source provenance."""
     root = Path(root)
     if root.is_dir() and (root / "qid_msg.txt").is_file():

@@ -16,6 +16,7 @@ from pipeline.join import join_catalogs, WorksheetEntry
 from pipeline.tokens import check_placeholders, encode
 from pipeline.validate import release_gate, validate
 from pipeline.worksheet import dump, load
+from pipeline.project import project_version
 
 
 class PipelineTests(unittest.TestCase):
@@ -46,14 +47,13 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(any(f["rule"] == "coverage-engine-unmatched" for f in report["findings"]))
     def test_cli_generate_defaults_engine_overrides_to_language_tree(self):
         for language, expected in (
-            ("fr", "overrides/engine_overrides.json"),
-            ("es", "overrides/es/engine_overrides.json"),
+            ("nl", "overrides/nl/engine_overrides.json"),
         ):
             with tempfile.TemporaryDirectory() as tmp:
                 aligned = Path(tmp) / "aligned.json"
                 aligned.write_text(json.dumps([{
                     "qid": "example", "game": "red", "english": "HELLO",
-                    "target_lang": language, "translation": "BONJOUR",
+                    "target_lang": language, "translation": "HALLO",
                 }]), encoding="utf-8")
                 output = Path(tmp) / "mod"
                 with patch("pipeline.cli.generate_mod") as generate:
@@ -68,43 +68,43 @@ class PipelineTests(unittest.TestCase):
     def test_corpus_json_and_qid_alignment(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "redblue.jsonl"
-            source.write_text(json.dumps({"qid": "intro.1", "language": "en", "text": "Hello <PLAYER>"}) + "\n" + json.dumps({"qid": "intro.1", "language": "fr", "text": "Bonjour <PLAYER>"}) + "\n", encoding="utf-8")
+            source.write_text(json.dumps({"qid": "intro.1", "language": "en", "text": "Hello <PLAYER>"}) + "\n" + json.dumps({"qid": "intro.1", "language": "nl", "text": "Hallo <PLAYER>"}) + "\n", encoding="utf-8")
             result = align(load_corpus(tmp))
         self.assertEqual(result[0].method, "qid")
-        self.assertEqual(result[0].translation, "Bonjour <PLAYER>")
+        self.assertEqual(result[0].translation, "Hallo <PLAYER>")
 
     def test_exact_english_fallback_only(self):
-        records = [CorpusRecord(None, "en", "Same"), CorpusRecord("x", "fr", "Même", english="Same")]
+        records = [CorpusRecord(None, "en", "Same"), CorpusRecord("x", "nl", "Zelfde", english="Same")]
         self.assertEqual(align(records)[0].method, "english-exact")
         records[1].english = "same"
         self.assertEqual(align(records)[0].method, "unmatched")
 
     def test_overrides_and_release_require_technical_checks(self):
-        records = [CorpusRecord("a", "en", "A"), CorpusRecord("a", "fr", "Un")]
+        records = [CorpusRecord("a", "en", "A"), CorpusRecord("a", "nl", "Un")]
         items = align(records)
         with tempfile.TemporaryDirectory() as tmp:
             sheet = Path(tmp) / "overrides.json"
             dump(items, sheet, "fixture")
             body = json.loads(sheet.read_text())
-            body["entries"]["a"] = {"override": "Une", "justification": "in-game spelling"}
+            body["entries"]["a"] = {"override": "Een", "justification": "in-game spelling"}
             sheet.write_text(json.dumps(body), encoding="utf-8")
             apply_overrides(items, sheet)
             dumped = load(sheet)
-            self.assertEqual(items[0].translation, "Une")
+            self.assertEqual(items[0].translation, "Een")
             self.assertNotIn("english", dumped)
             self.assertNotIn("reviewed", dumped["entries"]["a"])
             self.assertNotIn("notes", dumped["entries"]["a"])
             legacy = Path(tmp) / "legacy.json"
             legacy.write_text(json.dumps({"schema": "gen1recomp-translation-mods/worksheet", "version": 2,
-                                          "entries": {"a": {"override": "Une", "review": {"reviewed": True}}}}), encoding="utf-8")
+                                          "entries": {"a": {"override": "Een", "review": {"reviewed": True}}}}), encoding="utf-8")
             migrated = load(legacy)
-            self.assertEqual(migrated["entries"]["a"], {"override": "Une"})
+            self.assertEqual(migrated["entries"]["a"], {"override": "Een"})
         findings = validate(items)
         self.assertFalse(release_gate(items, findings)[0])
         coverage = {"unmatched": {}, "ambiguous": {},
                     "rom": {"translated": 1, "total": 1, "percent": 100.0},
                     "engine": {"translated": 1, "total": 1, "percent": 100.0}}
-        self.assertTrue(release_gate(items, validate(items, {"U": 1, "n": 2, "e": 3}), {"U": 1, "n": 2, "e": 3}, coverage)[0])
+        self.assertTrue(release_gate(items, validate(items, {"E": 1, "e": 2, "n": 3}), {"E": 1, "e": 2, "n": 3}, coverage)[0])
 
     def test_generate_never_rewrites_overrides(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -112,21 +112,21 @@ class PipelineTests(unittest.TestCase):
             aligned = root / "aligned.json"
             aligned.write_text(json.dumps([{
                 "qid": "a", "game": "both", "english": "A",
-                "french": "Un", "method": "qid",
+                "translation": "Un", "method": "qid",
             }]), encoding="utf-8")
             overrides = root / "overrides.json"
             original = {
                 "schema": "gen1recomp-translation-mods/overrides",
                 "version": 1,
                 "entries": {
-                    "a": {"override": "Une", "justification": "test ingame"},
-                    "orphan": {"override": "Conserver", "justification": "ancienne clé"},
+                    "a": {"override": "Een", "justification": "test ingame"},
+                    "orphan": {"override": "Behouden", "justification": "oude sleutel"},
                 },
             }
             overrides.write_text(json.dumps(original, ensure_ascii=False, indent=2), encoding="utf-8")
             before = overrides.read_bytes()
             self.assertEqual(cli_main([
-                "generate", str(aligned), "-o", str(root / "fr.lua"),
+                "generate", str(aligned), "-o", str(root / "nl.lua"),
                 "--overrides", str(overrides),
             ]), 0)
             self.assertEqual(overrides.read_bytes(), before)
@@ -137,9 +137,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(encode("AB<T>", {"A": 1, "B": 2}, {"<T>": 3}), bytes([1, 2, 3]))
 
     def test_lua_and_mod_generation(self):
-        items = align([CorpusRecord("rb.names.ItemNames.1", "en", "POTION"), CorpusRecord("rb.names.ItemNames.1", "fr", "POTION")])
+        items = align([CorpusRecord("rb.names.ItemNames.1", "en", "POTION"), CorpusRecord("rb.names.ItemNames.1", "nl", "POTION")])
         with tempfile.TemporaryDirectory() as tmp:
-            output = generate_lua(items, Path(tmp) / "lang/fr.lua")
+            output = generate_lua(items, Path(tmp) / "lang/nl.lua")
             self.assertIn("POTION", output.read_text())
             mod = generate_mod(items, Path(tmp) / "mod")
             self.assertTrue((mod / "main.lua").exists())
@@ -149,7 +149,7 @@ class PipelineTests(unittest.TestCase):
     def test_modkit_worksheet_join_preserves_unmatched_keys(self):
         items = align([
             CorpusRecord("rb.text_2.AIBattleUseItemText", "en", "Use item"),
-            CorpusRecord("rb.text_2.AIBattleUseItemText", "fr", "Utiliser"),
+            CorpusRecord("rb.text_2.AIBattleUseItemText", "nl", "Gebruik"),
         ])
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp) / "ws"; ws.mkdir()
@@ -158,21 +158,21 @@ class PipelineTests(unittest.TestCase):
             (ws / "dialogue.txt").write_text('"_AIBattleUseItemText"\t"Use item"\n"_Missing"\t"Missing"\n', encoding="utf-8")
             mod = generate_mod(items, Path(tmp) / "mod", modkit_worksheet=ws)
             body = (mod / "lang/dialogue.lua").read_text()
-            self.assertIn('["_AIBattleUseItemText"] = "Utiliser"', body)
+            self.assertIn('["_AIBattleUseItemText"] = "Gebruik"', body)
             self.assertIn('["_Missing"] = ""', body)
 
     def test_catalog_join_uses_canonical_qids_and_engine_aliases(self):
         rows = align([
             CorpusRecord("rb.dex_entries.AbraDexEntry.Species", "en", "DEX"),
-            CorpusRecord("rb.dex_entries.AbraDexEntry.Species", "fr", "ESPECE"),
+            CorpusRecord("rb.dex_entries.AbraDexEntry.Species", "nl", "SOORT"),
             CorpusRecord("rb.dex_text^RG.AbraDexEntry", "en", "DEX"),
-            CorpusRecord("rb.dex_text^RG.AbraDexEntry", "fr", "[NULL]"),
+            CorpusRecord("rb.dex_text^RG.AbraDexEntry", "nl", "[NULL]"),
             CorpusRecord("rb.dex_text.AbraDexEntry", "en", "DEX"),
-            CorpusRecord("rb.dex_text.AbraDexEntry", "fr", "DESCRIPTION"),
+            CorpusRecord("rb.dex_text.AbraDexEntry", "nl", "BESCHRIJVING"),
             CorpusRecord("rb.text_2.ExclamationPoint1Text", "en", "!"),
-            CorpusRecord("rb.text_2.ExclamationPoint1Text", "fr", ""),
+            CorpusRecord("rb.text_2.ExclamationPoint1Text", "nl", ""),
             CorpusRecord("rb.text_1.ExclamationText", "en", "!"),
-            CorpusRecord("rb.text_1.ExclamationText", "fr", "!"),
+            CorpusRecord("rb.text_1.ExclamationText", "nl", "!"),
         ])
         worksheets = {name: [] for name in ("dialogue", "strings", "species_names", "move_names", "item_names", "trainer_names", "status_labels")}
         worksheets["dialogue"] = [
@@ -180,14 +180,14 @@ class PipelineTests(unittest.TestCase):
             WorksheetEntry("_EndUsedMove1Text", "!", "dialogue"),
         ]
         output, report = join_catalogs(rows, worksheets)
-        self.assertEqual(output["dialogue"]["_AbraDexEntry"], "DESCRIPTION")
+        self.assertEqual(output["dialogue"]["_AbraDexEntry"], "BESCHRIJVING")
         self.assertEqual(output["dialogue"]["_EndUsedMove1Text"], "")
         self.assertEqual(report["unmatched"], {})
         self.assertEqual(report["ambiguous"], {})
         self.assertEqual(report["strategies"]["dialogue"]["_AbraDexEntry"], "canonical_dex_text")
         self.assertEqual(report["strategies"]["dialogue"]["_EndUsedMove1Text"], "engine_alias")
 
-    def test_item_machine_identifiers_use_french_ct_cs_display(self):
+    def test_item_machine_identifiers_use_dutch_tm_hm_display(self):
         worksheets = {name: [] for name in ("dialogue", "strings", "species_names", "move_names", "item_names", "trainer_names", "status_labels")}
         worksheets["item_names"] = [
             WorksheetEntry("TM_BIDE", "TM34", "item_names"),
@@ -195,14 +195,14 @@ class PipelineTests(unittest.TestCase):
         ]
         rows = align([
             CorpusRecord("rb.names.TechnicalPrefix", "en", "TM"),
-            CorpusRecord("rb.names.TechnicalPrefix", "fr", "CT"),
+            CorpusRecord("rb.names.TechnicalPrefix", "nl", "TM"),
             CorpusRecord("rb.names.HiddenPrefix", "en", "HM"),
-            CorpusRecord("rb.names.HiddenPrefix", "fr", "CS"),
+            CorpusRecord("rb.names.HiddenPrefix", "nl", "HM"),
             CorpusRecord("rb.list_menu.InitialQuantityText", "en", "×01@"),
-            CorpusRecord("rb.list_menu.InitialQuantityText", "fr", "×01@"),
+            CorpusRecord("rb.list_menu.InitialQuantityText", "nl", "×01@"),
         ])
         output, report = join_catalogs(rows, worksheets)
-        self.assertEqual(output["item_names"], {"TM_BIDE": "CT34", "HM_CUT": "CS01"})
+        self.assertEqual(output["item_names"], {"TM_BIDE": "TM34", "HM_CUT": "HM01"})
         self.assertEqual(report["unmatched"], {})
         self.assertEqual(report["strategies"]["item_names"]["TM_BIDE"], "official_machine_display")
 
@@ -213,7 +213,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(output["item_names"]["TM_BIDE"], "")
         self.assertEqual(report["unmatched"]["item_names"], ["TM_BIDE"])
 
-    def test_missing_french_candidate_is_not_counted_as_matched(self):
+    def test_missing_target_candidate_is_not_counted_as_matched(self):
         rows = align([CorpusRecord("rb.text.MissingText", "en", "Missing")])
         worksheets = {name: [] for name in ("dialogue", "strings", "species_names", "move_names", "item_names", "trainer_names", "status_labels")}
         worksheets["dialogue"] = [WorksheetEntry("_MissingText", "Missing", "dialogue")]
@@ -221,6 +221,20 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(output["dialogue"]["_MissingText"], "")
         self.assertEqual(report["unmatched"]["dialogue"], ["_MissingText"])
         self.assertNotIn("dialogue", report["matched"])
+
+    def test_manifest_shape_id_name_version_and_game_version(self):
+        items = align([CorpusRecord("q", "en", "A"), CorpusRecord("q", "nl", "Een")])
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = generate_mod(items, Path(tmp) / "custom", mod_id="translation-nl", target_name="Dutch translation")
+            manifest = json.loads((mod / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["id"], "translation-nl")
+            self.assertEqual(manifest["name"], "Dutch translation")
+            self.assertEqual(manifest["version"], project_version())
+            self.assertEqual(manifest["game_version"], ">=0.0.0-dev")
+            self.assertEqual(manifest["priority"], 100)
+            default_mod = generate_mod(items, Path(tmp) / "default")
+            default_manifest = json.loads((default_mod / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(default_manifest["name"], "nl translation")
 
 
 if __name__ == "__main__":

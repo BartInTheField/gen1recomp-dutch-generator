@@ -4,6 +4,3 @@
 [rom]
 red = "/absolute/path/to/PokemonRed.gb"
 blue = "/absolute/path/to/PokemonBlue.gb"
-
-# Dutch builds skip localized-font extraction in v0.0.1.
-[localized]

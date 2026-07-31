@@ -132,7 +132,7 @@ def _same_value(candidates: list[Alignment]) -> list[Alignment]:
     """Collapse canonical aliases when every candidate yields the same value.
 
     Duplicate ROM labels (for example the two Juggler entries) are not a
-    semantic ambiguity when they carry identical French text.  We keep the
+    semantic ambiguity when they carry identical source text.  We keep the
     first qid in stable order and record the strategy in the audit.
     """
     if any(candidate.translation is None for candidate in candidates):
@@ -295,7 +295,7 @@ def _format_machine_number(number: str, style: str) -> str:
     return number.translate(str.maketrans("0123456789", "０１２３４５６７８９"))
 
 
-def join_catalogs(items: list[Alignment], worksheets: dict[str, list[WorksheetEntry]], target_lang: str = "fr", terminology_anchors: str | Path | dict | None = None) -> tuple[dict[str, dict[str, str]], dict]:
+def join_catalogs(items: list[Alignment], worksheets: dict[str, list[WorksheetEntry]], target_lang: str = "nl", terminology_anchors: str | Path | dict | None = None) -> tuple[dict[str, dict[str, str]], dict]:
     items = list(items)
     output = {name: {} for name in CATALOGS}
     report = {"matched": {}, "unmatched": {}, "ambiguous": {}, "strategies": {}, "reasons": {}}

@@ -22,7 +22,7 @@ ANCHOR_SCHEMA = "gen1recomp-translation-mods/semantic-anchors"
 ROM_CATALOGS = ("dialogue", "species_names", "move_names", "item_names", "trainer_names", "status_labels")
 _SAFE_SEPARATOR_CONTROLS = {"\n", "\v", "\f"}
 _DEX_COUNTER_SELECTOR = "rby_dex_seen_owned"
-# Only the German PokeCorpus row appends ``PKMN`` to both counters.  These
+# Some PokeCorpus rows append ``PKMN`` to both counters.  These
 # labels whitelist that audited shape; they are a validation guard, not
 # translations used by the other languages.
 _DEX_COUNTER_PKMN_LABELS = {"gesehen:", "besitz:"}
@@ -552,7 +552,7 @@ def _extract_dex_counter(text: str, extraction: Mapping, language: str | None = 
     """Extract the audited RBY Pokédex footer from its corpus message.
 
     ``DexSeenOwnedText`` contains a ROM-only heading (``#DEX``), a line break,
-    and in German a trailing ``PKMN`` label.  The engine footer has only the
+    and optionally a trailing ``PKMN`` label.  The engine footer has only the
     two localized label/number pairs.  Keep this selector deliberately narrow:
     exactly two numeric runtime tokens, one control boundary, no extra runtime
     values, and the known RBY selector are required.  The English extraction
@@ -577,7 +577,7 @@ def _extract_dex_counter(text: str, extraction: Mapping, language: str | None = 
     # lines rather than silently selecting the final line before the number.
     if re.search(r"[\n\f\v\r]", prefix) or re.search(r"[\n\f\v\r]", suffix):
         return None
-    # German carries `` PKMN`` after both numbers.  Other audited languages
+    # Some sources carry `` PKMN`` after both numbers.  Other audited languages
     # carry only spacing around those regions.  Require the first and final
     # suffix regions to have the same exact structural kind; this prevents a
     # generic/unaudited PKMN suffix from being accepted on just one side.
@@ -601,7 +601,7 @@ def _extract_dex_counter(text: str, extraction: Mapping, language: str | None = 
     label_two, spacing_two = line_tail(second_prefix)
     if not label_one or not label_two:
         return None
-    # The only audited PKMN-bearing target row is German's Gesehen/Besitz
+    # The only audited PKMN-bearing target row uses a Gesehen/Besitz-style
     # variant.  Keep this explicit so a generic suffix cannot become a new
     # accepted shape merely because it appears on both sides.
     if first_kind == "pkmn":
@@ -612,7 +612,7 @@ def _extract_dex_counter(text: str, extraction: Mapping, language: str | None = 
     label_one = re.sub(r"^POKéDEX\s*[:：]?\s*", "", label_one, flags=re.IGNORECASE)
     if label_one == label_two:
         return None
-    # Japanese uses a full-width colon in the heading and has no ASCII
+    # Some headings use a full-width colon and has no ASCII
     # ``POKéDEX`` spelling.  Its first label follows that colon.
     if label_one.startswith("POKé") and (":" in label_one or "：" in label_one):
         label_one = re.split(r"[:：]", label_one, maxsplit=1)[1].strip()
@@ -664,7 +664,7 @@ def _extract_anchor(text: str, extraction: Mapping, language: str | None = None)
     if kind in {"segment", "token", "span", "parts"}:
         # RedBlue composite labels contain control bytes such as <NEXT> and
         # trailing @ markers. Controls are boundaries; punctuation in labels
-        # (for example French ``ARG.``) remains part of the segment.
+        # (for example a trailing ``ARG.``) remains part of the segment.
         converted = corpus_to_engine(text)
         converted = re.sub(r"<PK><MN>", " PKMN ", converted)
         converted = re.sub(r"<[^>]*>", " ", converted)
@@ -724,7 +724,7 @@ def match_engine_catalog(catalog: Iterable[EngineEntry | str], records: Iterable
     if target_lang is None:
         target_lang = next((r.target_lang for r in rows if isinstance(r, Alignment)), None)
     if target_lang is None:
-        target_lang = next((r.language for r in rows if isinstance(r, CorpusRecord) and r.language != "en"), "fr")
+        target_lang = next((r.language for r in rows if isinstance(r, CorpusRecord) and r.language != "en"), "nl")
     raw_target = [candidate for candidate in rows if isinstance(candidate, CorpusRecord) and candidate.language == target_lang]
     anchors = load_semantic_anchors(semantic_anchors)
     anchor_rows: dict[str, list[tuple[str, str | None]]] = defaultdict(list)
@@ -754,9 +754,9 @@ def match_engine_catalog(catalog: Iterable[EngineEntry | str], records: Iterable
                 by_english = [candidate for candidate in raw_target if candidate.english == row.text]
                 # A qid match is authoritative, even when its text differs;
                 # only fall back to English text when no qid candidate exists.
-                french_rows = by_qid or by_english
-                if french_rows:
-                    for target in french_rows:
+                target_rows = by_qid or by_english
+                if target_rows:
+                    for target in target_rows:
                         add_candidate(source, target.value)
                     continue
         add_candidate(source, translation)

@@ -12,7 +12,7 @@ class EngineBacklogTests(unittest.TestCase):
         root = Path(tmp.name)
         (root / "config").mkdir()
         (root / "config" / "pipeline.toml").write_text(
-            '[corpus]\ntarget_lang = "fr"\npath = "corpus"\n', encoding="utf-8"
+            '[corpus]\ntarget_lang = "nl"\npath = "corpus"\n', encoding="utf-8"
         )
         checkout = root / "gen1recomp" / "src"
         for directory in (checkout / "battle", checkout / "link", checkout / "ui"):
@@ -45,7 +45,7 @@ class EngineBacklogTests(unittest.TestCase):
         corpus.mkdir(parents=True)
         (corpus / "qid_msg.txt").write_text("rb.text.Wake\nrb.text.Link\nrb.text.Ui\n", encoding="utf-8")
         (corpus / "en_msg.txt").write_text("{PLAYER} woke!\nLink only\nUI only\n", encoding="utf-8")
-        (corpus / "fr_msg.txt").write_text("{PLAYER} s'est réveillé !\nLien\nInterface\n", encoding="utf-8")
+        (corpus / "nl_msg.txt").write_text("{PLAYER} werd wakker!\nLink\nInterface\n", encoding="utf-8")
         return tmp, root, checkout.parent, corpus, coverage, catalog
 
     def test_literal_callsites_include_source_and_ignore_comments(self):
@@ -62,7 +62,7 @@ class EngineBacklogTests(unittest.TestCase):
     def test_report_is_conservative_and_placeholder_compatible(self):
         tmp, root, checkout, corpus, coverage, catalog = self._fixture()
         try:
-            report = analyze_engine_backlog("fr", root=root, checkout=checkout, corpus_root=corpus,
+            report = analyze_engine_backlog("nl", root=root, checkout=checkout, corpus_root=corpus,
                                             coverage_path=coverage, engine_catalog=catalog)
             by_key = {entry["key"]: entry for entry in report["entries"]}
             wake = by_key["%s woke!"]
@@ -88,11 +88,11 @@ class EngineBacklogTests(unittest.TestCase):
             data["engine"]["total"] = 999
             coverage.write_text(json.dumps(data), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "total"):
-                analyze_engine_backlog("fr", root=root, checkout=checkout, corpus_root=corpus,
+                analyze_engine_backlog("nl", root=root, checkout=checkout, corpus_root=corpus,
                                        coverage_path=coverage, engine_catalog=catalog)
             coverage.write_text(json.dumps({"engine": {"total": 3, "unmatched": [], "ambiguous": {}}}), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "key universe"):
-                analyze_engine_backlog("fr", root=root, checkout=checkout, corpus_root=corpus,
+                analyze_engine_backlog("nl", root=root, checkout=checkout, corpus_root=corpus,
                                        coverage_path=coverage, engine_catalog=catalog)
         finally:
             tmp.cleanup()
@@ -102,7 +102,7 @@ class EngineBacklogTests(unittest.TestCase):
         try:
             coverage.unlink()
             with self.assertRaisesRegex(FileNotFoundError, "coverage"):
-                analyze_engine_backlog("fr", root=root, checkout=checkout, corpus_root=corpus,
+                analyze_engine_backlog("nl", root=root, checkout=checkout, corpus_root=corpus,
                                        coverage_path=coverage, engine_catalog=catalog)
         finally:
             tmp.cleanup()
@@ -110,12 +110,12 @@ class EngineBacklogTests(unittest.TestCase):
     def test_run_writes_private_deterministic_reports(self):
         tmp, root, checkout, corpus, coverage, catalog = self._fixture()
         try:
-            report = run_backlog(language="fr", root=root, checkout=checkout, corpus_root=corpus,
+            report = run_backlog(language="nl", root=root, checkout=checkout, corpus_root=corpus,
                                  coverage_path=coverage, engine_catalog=catalog)
             output = root / ".cache" / "audit" / "engine-backlog"
-            self.assertTrue((output / "fr.json").is_file())
-            self.assertTrue((output / "fr.md").is_file())
-            self.assertEqual(json.loads((output / "fr.json").read_text())["stats"], report["stats"])
+            self.assertTrue((output / "nl.json").is_file())
+            self.assertTrue((output / "nl.md").is_file())
+            self.assertEqual(json.loads((output / "nl.json").read_text())["stats"], report["stats"])
         finally:
             tmp.cleanup()
 

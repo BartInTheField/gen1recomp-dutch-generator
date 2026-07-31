@@ -15,7 +15,6 @@ import zipfile
 from .align import align, apply_overrides
 from .corpus import canonical_language, parse_redblue
 from .mod import generate_mod
-from .localized_font import extract_localized_font, validate_localized_rom
 from .project import ROOT, project_config, project_version
 from .roms import import_rom, verify_rom
 from .rom_paths import configured_path, load_rom_paths
@@ -24,7 +23,6 @@ from .rom_paths import configured_path, load_rom_paths
 LANGUAGES = (
     ("nl", "Dutch"),
 )
-WESTERN_FONT_LANGUAGES = {"fr", "de", "es", "it"}
 
 FORBIDDEN_ARCHIVE_SUFFIXES = {
     ".gb", ".gbc", ".rom", ".ips", ".bps", ".ups", ".patch", ".diff",
@@ -233,19 +231,11 @@ def _prompt_language(input_fn: Callable[[str], str]) -> tuple[str, str]:
 
 
 def _print_language_warning(language: str) -> None:
-    language = canonical_language(language)
-    if language == "ja-Hrkt":
-        print(
-            "\nWarning: Japanese localized-font extraction is not supported, "
-            "and the Japanese translation does not currently display "
-            "correctly in game. No Japanese ROM will be requested."
-        )
-    elif language == "nl":
-        print(
-            "\nWarning: Dutch uses an authored corpus overlay. Localized-font "
-            "extraction is skipped until a glyph donor ROM is configured; "
-            "accented characters may fall back to the base font."
-        )
+    print(
+        "\nWarning: Dutch uses an authored corpus overlay. Localized-font "
+        "extraction is skipped until a glyph donor ROM is configured; "
+        "accented characters may fall back to the base font."
+    )
 
 
 def _confirm(input_fn: Callable[[str], str]) -> bool:
@@ -257,11 +247,7 @@ def _confirm(input_fn: Callable[[str], str]) -> bool:
 
 
 def _override_path(language: str, filename: str) -> Path | None:
-    path = (
-        ROOT / "overrides" / filename
-        if language == "fr"
-        else ROOT / "overrides" / language / filename
-    )
+    path = ROOT / "overrides" / language / filename
     return path if path.is_file() else None
 
 
@@ -410,24 +396,11 @@ def build(
     language: str,
     language_name: str,
     luajit: str,
-    localized_rom: Path | None = None,
 ) -> Path:
     """Execute the complete private extraction, translation, and pack flow."""
     language = canonical_language(language)
     verify_rom(red_rom, "red")
     verify_rom(blue_rom, "blue")
-    if language in WESTERN_FONT_LANGUAGES and localized_rom is None:
-        raise BuildError(
-            f"A {language_name} Pokémon Red or Blue ROM is required as the font source."
-        )
-    if language == "ja-Hrkt" and localized_rom is not None:
-        raise BuildError(
-            "Localized font extraction is not yet supported for Japanese."
-        )
-    if localized_rom is not None:
-        # Localized dumps are user-owned inputs.  We validate their basic
-        # cartridge structure but deliberately do not enforce a SHA-1.
-        validate_localized_rom(localized_rom)
 
     dependency_root = ROOT / ".cache" / "dependencies"
     gen1recomp = dependency_root / "gen1recomp"
@@ -444,8 +417,7 @@ def build(
         corpus,
         sparse_paths=("corpus/RedBlue",),
     )
-    if language == "nl":
-        overlay_nl_corpus(corpus)
+    overlay_nl_corpus(corpus)
 
     print("\nExtracting private ROM data...")
     import_rom(
@@ -501,13 +473,6 @@ def build(
         engine_scope=ROOT / "config" / "engine_scope.json",
     )
     preserve_scaffold_support(scaffold, mod)
-    if localized_rom is not None:
-        extract_localized_font(
-            localized_rom,
-            mod,
-            language=language,
-            manifest=gen1recomp / "tools" / "rom_manifest.json",
-        )
 
     version = project_version()
     output = ROOT / "dist" / f"translation-{language.lower()}-{version}.zip"
@@ -546,20 +511,9 @@ def main(input_fn: Callable[[str], str] = input) -> int:
             blue_prompt, configured_path(rom_paths, "rom", "blue"), input_fn
         )
         language, language_name = _prompt_language(input_fn)
-        localized = None
-        if canonical_language(language) in WESTERN_FONT_LANGUAGES:
-            language_name = dict(LANGUAGES)[language]
-            localized = _prompt_configured_path(
-                f"Please specify one localized {language_name} Pokémon Red or Blue ROM for its font "
-                "(full path, e.g. /Games/PokemonLocalized.gb): ",
-                configured_path(rom_paths, "localized", language),
-                input_fn,
-            )
         _print_language_warning(language)
         verify_rom(red, "red")
         verify_rom(blue, "blue")
-        if localized is not None:
-            validate_localized_rom(localized)
         if not _confirm(input_fn):
             print("\nBuild cancelled. No repositories were cloned.")
             return 0
@@ -569,7 +523,6 @@ def main(input_fn: Callable[[str], str] = input) -> int:
             language,
             language_name,
             luajit,
-            localized_rom=localized,
         )
     except (BuildError, ValueError, OSError) as error:
         print(f"\nError: {error}", file=sys.stderr)

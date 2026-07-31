@@ -17,24 +17,24 @@ from pipeline.model import Alignment, CorpusRecord
 from pipeline.validate import release_gate
 
 
-def row(source, french):
+def row(source, target):
     return Alignment(source, "both", CorpusRecord(source, "en", source),
-                     CorpusRecord(source, "fr", french), "qid")
+                     CorpusRecord(source, "nl", target), "qid")
 
 
 class EngineTests(unittest.TestCase):
     def test_multi_qid_parts_anchor_composes_bicycle_off_with_one_printf(self):
         rows = [
-            Alignment("off1", "both", CorpusRecord("off1", "en", "{text_start}<PLAYER> got off@@"), CorpusRecord("off1", "fr", "{text_start}<PLAYER> descend@@"), "qid"),
-            Alignment("off2", "both", CorpusRecord("off2", "en", "the @{text_ram wStringBuffer}{text_start}.<PROMPT>"), CorpusRecord("off2", "fr", "la @{text_ram wStringBuffer}{text_start}.<PROMPT>"), "qid"),
-            Alignment("bike", "both", CorpusRecord("bike", "en", "BICYCLE@"), CorpusRecord("bike", "fr", "BICYCLETTE@"), "qid"),
+            Alignment("off1", "both", CorpusRecord("off1", "en", "{text_start}<PLAYER> got off@@"), CorpusRecord("off1", "nl", "{text_start}<PLAYER> descend@@"), "qid"),
+            Alignment("off2", "both", CorpusRecord("off2", "en", "the @{text_ram wStringBuffer}{text_start}.<PROMPT>"), CorpusRecord("off2", "nl", "la @{text_ram wStringBuffer}{text_start}.<PROMPT>"), "qid"),
+            Alignment("bike", "both", CorpusRecord("bike", "en", "BICYCLE@"), CorpusRecord("bike", "nl", "BICYCLETTE@"), "qid"),
         ]
         anchors = {"off": {"parts": [
             {"qid": "off1", "extraction": {"kind": "full"}},
             {"qid": "off2", "extraction": {"kind": "full"}},
             {"qid": "bike", "extraction": {"kind": "full"}, "include": False},
         ], "join": "\n", "placeholders": {"{PLAYER}": "%s", "{RAM:wStringBuffer}": {"part": 2}}}}
-        output, report = match_engine_catalog({"%s got off\nthe BICYCLE.": ""}, rows, semantic_anchors={"%s got off\nthe BICYCLE.": anchors["off"]}, target_lang="fr")
+        output, report = match_engine_catalog({"%s got off\nthe BICYCLE.": ""}, rows, semantic_anchors={"%s got off\nthe BICYCLE.": anchors["off"]}, target_lang="nl")
         self.assertEqual(output["%s got off\nthe BICYCLE."], "%s descend\nla BICYCLETTE.")
         self.assertEqual(report["details"]["%s got off\nthe BICYCLE."], "semantic")
         self.assertEqual(report["provenance"]["%s got off\nthe BICYCLE."]["qids"], ["off1", "off2", "bike"])
@@ -44,9 +44,9 @@ class EngineTests(unittest.TestCase):
         qid_a, qid_b = "rb.test.Gained", "rb.test.ExpPoints"
         rows = [
             Alignment(qid_a, "both", CorpusRecord(qid_a, "en", "{text_ram wNameBuffer}{text_start} gained@"),
-                      CorpusRecord(qid_a, "fr", "{text_ram wNameBuffer}{text_start} gagne@"), "qid"),
+                      CorpusRecord(qid_a, "nl", "{text_ram wNameBuffer}{text_start} gagne@"), "qid"),
             Alignment(qid_b, "both", CorpusRecord(qid_b, "en", "{text_decimal wExpAmountGained, 2, 4}{text_start} EXP. Points!@"),
-                      CorpusRecord(qid_b, "fr", "{text_decimal wExpAmountGained, 2, 4}{text_start} points d'EXP!@"), "qid"),
+                      CorpusRecord(qid_b, "nl", "{text_decimal wExpAmountGained, 2, 4}{text_start} points d'EXP!@"), "qid"),
         ]
         anchor = {"parts": [
             {"qid": qid_a, "extraction": {"kind": "full", "preserve_edges": True}},
@@ -56,7 +56,7 @@ class EngineTests(unittest.TestCase):
             "{NUM:wExpAmountGained}": {"printf": 1},
         }}
         output, report = match_engine_catalog({source: ""}, rows,
-            semantic_anchors={source: anchor}, target_lang="fr")
+            semantic_anchors={source: anchor}, target_lang="nl")
         self.assertEqual(output[source], "%s gagne\n%03d points d'EXP!")
         self.assertEqual(report["details"][source], "semantic")
 
@@ -76,9 +76,9 @@ class EngineTests(unittest.TestCase):
         source = "%s gained\n%d EXP. Points!"
         rows = [
             Alignment("a", "both", CorpusRecord("a", "en", "{text_ram wNameBuffer} gained@"),
-                      CorpusRecord("a", "fr", "{text_ram wNameBuffer} gagne %s@"), "qid"),
+                      CorpusRecord("a", "nl", "{text_ram wNameBuffer} gagne %s@"), "qid"),
             Alignment("b", "both", CorpusRecord("b", "en", "{text_decimal wExpAmountGained, 2, 4} EXP. Points!@"),
-                      CorpusRecord("b", "fr", "{text_decimal wExpAmountGained, 2, 4} points!@"), "qid"),
+                      CorpusRecord("b", "nl", "{text_decimal wExpAmountGained, 2, 4} points!@"), "qid"),
         ]
         anchor = {"parts": [
             {"qid": "a", "extraction": {"kind": "full"}},
@@ -88,7 +88,7 @@ class EngineTests(unittest.TestCase):
             "{NUM:wExpAmountGained}": {"printf": 1},
         }}
         output, report = match_engine_catalog({source: ""}, rows,
-            semantic_anchors={source: anchor}, target_lang="fr")
+            semantic_anchors={source: anchor}, target_lang="nl")
         self.assertEqual(output[source], "")
         self.assertEqual(report["details"][source], "semantic_unresolved")
 
@@ -97,16 +97,16 @@ class EngineTests(unittest.TestCase):
             {"qid": "a", "extraction": {"kind": "full"}},
             {"qid": "b", "extraction": {"kind": "full"}},
         ], "join": " ", "placeholders": {}}}
-        rows = [Alignment("a", "both", CorpusRecord("a", "en", "A"), CorpusRecord("a", "fr", "A"), "qid")]
-        output, report = match_engine_catalog({"A B": ""}, rows, semantic_anchors={"A B": anchor["X"]}, target_lang="fr")
+        rows = [Alignment("a", "both", CorpusRecord("a", "en", "A"), CorpusRecord("a", "nl", "A"), "qid")]
+        output, report = match_engine_catalog({"A B": ""}, rows, semantic_anchors={"A B": anchor["X"]}, target_lang="nl")
         self.assertEqual(output["A B"], "")
         self.assertEqual(report["details"]["A B"], "semantic_unresolved")
         self.assertEqual(report["fallback_english"], 1)
         rows.extend([
-            Alignment("b", "both", CorpusRecord("b", "en", "B"), CorpusRecord("b", "fr", "UN"), "qid"),
-            Alignment("b", "both", CorpusRecord("b", "en", "B"), CorpusRecord("b", "fr", "DEUX"), "qid"),
+            Alignment("b", "both", CorpusRecord("b", "en", "B"), CorpusRecord("b", "nl", "UN"), "qid"),
+            Alignment("b", "both", CorpusRecord("b", "en", "B"), CorpusRecord("b", "nl", "DEUX"), "qid"),
         ])
-        output, _ = match_engine_catalog({"A B": ""}, rows, semantic_anchors={"A B": anchor["X"]}, target_lang="fr")
+        output, _ = match_engine_catalog({"A B": ""}, rows, semantic_anchors={"A B": anchor["X"]}, target_lang="nl")
         self.assertEqual(output["A B"], "")
 
     def test_multi_qid_parts_schema_rejects_bool_index_and_duplicate_qid(self):
@@ -137,31 +137,31 @@ class EngineTests(unittest.TestCase):
     def test_target_extraction_inherits_kind_and_edge_policy(self):
         base = {"qid": "q", "extraction": {
             "kind": "full", "preserve_edges": True,
-            "targets": {"fr": {"index": 0}},
+            "targets": {"nl": {"index": 0}},
         }}
         self.assertEqual(load_semantic_anchors({"X": base})["X"]["extraction"]["kind"], "full")
         with self.assertRaises(ValueError):
             load_semantic_anchors({"X": {"qid": "q", "extraction": {
                 "kind": "full", "preserve_edges": True,
-                "targets": {"fr": {"kind": "segment", "index": 0}},
+                "targets": {"nl": {"kind": "segment", "index": 0}},
             }}})
         self.assertEqual(load_semantic_anchors({"X": {"qid": "q", "extraction": {
             "kind": "full", "preserve_edges": True,
-            "targets": {"fr": {"kind": "full", "preserve_edges": False}},
-        }}})["X"]["extraction"]["targets"]["fr"]["kind"], "full")
+            "targets": {"nl": {"kind": "full", "preserve_edges": False}},
+        }}})["X"]["extraction"]["targets"]["nl"]["kind"], "full")
 
     def test_parts_dynamic_identity_order_and_multiplicity_fail_closed(self):
         def rows(target_a, target_b):
             return [
-                Alignment("a", "both", CorpusRecord("a", "en", "A {RAM:x} {RAM:y}"), CorpusRecord("a", "fr", target_a), "qid"),
-                Alignment("b", "both", CorpusRecord("b", "en", "B {RAM:x}"), CorpusRecord("b", "fr", target_b), "qid"),
+                Alignment("a", "both", CorpusRecord("a", "en", "A {RAM:x} {RAM:y}"), CorpusRecord("a", "nl", target_a), "qid"),
+                Alignment("b", "both", CorpusRecord("b", "en", "B {RAM:x}"), CorpusRecord("b", "nl", target_b), "qid"),
             ]
         anchor = {"parts": [
             {"qid": "a", "extraction": {"kind": "full", "preserve_edges": True}},
             {"qid": "b", "extraction": {"kind": "full", "preserve_edges": True}},
         ], "separators": [" "], "placeholders": {"{RAM:x}": "%s", "{RAM:y}": "%s"}}
         source = "A %s %s B %s"
-        good, report = match_engine_catalog({source: ""}, rows("A {RAM:x} {RAM:y}", "B {RAM:x}"), semantic_anchors={source: anchor}, target_lang="fr")
+        good, report = match_engine_catalog({source: ""}, rows("A {RAM:x} {RAM:y}", "B {RAM:x}"), semantic_anchors={source: anchor}, target_lang="nl")
         self.assertEqual(good[source], source)
         self.assertEqual(report["details"][source], "semantic")
         for target_a, target_b in (("A {RAM:y} {RAM:x}", "B {RAM:x}"),
@@ -169,49 +169,34 @@ class EngineTests(unittest.TestCase):
                                    ("A {RAM:x}", "B {RAM:x}"),
                                    ("A {RAM:x} {RAM:y} {RAM:z}", "B {RAM:x}"),
                                    ("A {RAM:x} {RAM:z}", "B {RAM:x}")):
-            output, details = match_engine_catalog({source: ""}, rows(target_a, target_b), semantic_anchors={source: anchor}, target_lang="fr")
+            output, details = match_engine_catalog({source: ""}, rows(target_a, target_b), semantic_anchors={source: anchor}, target_lang="nl")
             self.assertEqual(output[source], "")
             self.assertEqual(details["details"][source], "semantic_unresolved")
 
     def test_parts_placeholder_contract_fails_closed_on_extra_or_missing_token(self):
         rows = [
-            Alignment("a", "both", CorpusRecord("a", "en", "A {RAM:x}"), CorpusRecord("a", "fr", "A {RAM:x}"), "qid"),
-            Alignment("b", "both", CorpusRecord("b", "en", "B"), CorpusRecord("b", "fr", "B"), "qid"),
+            Alignment("a", "both", CorpusRecord("a", "en", "A {RAM:x}"), CorpusRecord("a", "nl", "A {RAM:x}"), "qid"),
+            Alignment("b", "both", CorpusRecord("b", "en", "B"), CorpusRecord("b", "nl", "B"), "qid"),
         ]
         base = {"parts": [
             {"qid": "a", "extraction": {"kind": "full", "preserve_edges": True}},
             {"qid": "b", "extraction": {"kind": "full", "preserve_edges": True}},
         ], "separators": [" "], "placeholders": {"{RAM:x}": "%s"}}
-        output, report = match_engine_catalog({"A %s B": ""}, rows, semantic_anchors={"A %s B": base}, target_lang="fr")
+        output, report = match_engine_catalog({"A %s B": ""}, rows, semantic_anchors={"A %s B": base}, target_lang="nl")
         self.assertEqual(output["A %s B"], "A %s B")
         self.assertEqual(report["details"]["A %s B"], "semantic")
-        output, report = match_engine_catalog({"A %s B": ""}, rows, semantic_anchors={"A %s B": {**base, "placeholders": {}}}, target_lang="fr")
+        output, report = match_engine_catalog({"A %s B": ""}, rows, semantic_anchors={"A %s B": {**base, "placeholders": {}}}, target_lang="nl")
         self.assertEqual(output["A %s B"], "")
         self.assertEqual(report["details"]["A %s B"], "semantic_unresolved")
 
-    def test_real_corpus_bicycle_off_anchor_all_languages(self):
-        root = Path(".cache/build")
-        if not (root / "aligned.json").is_file():
-            self.skipTest("cached aligned corpus is unavailable")
-        anchors = load_semantic_anchors()
-        for language in ("fr", "de", "es", "it", "ja-Hrkt"):
-            path = root / "aligned.json" if language == "fr" else root / language / "aligned.json"
-            if not path.is_file():
-                self.skipTest(f"cached {language} corpus is unavailable")
-            records = json.loads(path.read_text(encoding="utf-8"))
-            rows = [Alignment(item["qid"], "both", CorpusRecord(item["qid"], "en", item["english"]), CorpusRecord(item["qid"], language, item["translation"]), "qid", target_lang=language)
-                    for item in records if item.get("qid") in {"rb.text_7.GotOffBicycleText1", "rb.text_7.GotOffBicycleText2", "rb.names.ItemNames.6"}]
-            output, report = match_engine_catalog({"%s got off\nthe BICYCLE.": ""}, rows, semantic_anchors=anchors, target_lang=language)
-            self.assertTrue(output["%s got off\nthe BICYCLE."], language)
-            self.assertEqual(report["details"]["%s got off\nthe BICYCLE."], "semantic", language)
     def test_exact_normalized_collision_and_fallback(self):
         output, report = match_engine_catalog(
             {"Hello": "", "  WORLD  ": "", "Collision": "", "Missing": ""},
-            [row("Hello", "Bonjour"), row("world", "Monde"),
+            [row("Hello", "Hallo"), row("world", "Wereld"),
              row("Collision", "Un"), row("Collision", "Deux")],
         )
-        self.assertEqual(output["Hello"], "Bonjour")
-        self.assertEqual(output["  WORLD  "], "Monde")
+        self.assertEqual(output["Hello"], "Hallo")
+        self.assertEqual(output["  WORLD  "], "Wereld")
         self.assertEqual(output["Collision"], "")
         self.assertEqual(output["Missing"], "")
         self.assertEqual(report["auto_exact"], 1)
@@ -224,7 +209,7 @@ class EngineTests(unittest.TestCase):
             path.write_text(json.dumps({"schema": "gen1recomp-translation-mods/engine-overrides", "version": 1,
                                         "entries": {"Hello %s": {"override": "Salut %s"}}}), encoding="utf-8")
             overrides = load_engine_overrides(path)
-        output, report = match_engine_catalog({"Hello %s": ""}, [row("Hello %s", "Bonjour %s")], overrides)
+        output, report = match_engine_catalog({"Hello %s": ""}, [row("Hello %s", "Hallo %s")], overrides)
         self.assertEqual(output["Hello %s"], "Salut %s")
         self.assertEqual(report["override"], 1)
         self.assertEqual(printf_directives("%% %s %.1f"), ["%%", "%s", "%.1f"])
@@ -272,8 +257,8 @@ class EngineTests(unittest.TestCase):
 
     def test_raw_records_qid_is_prioritized_and_conflicts_are_ambiguous(self):
         records = [CorpusRecord("q", "en", "English"),
-                   CorpusRecord("q", "fr", "Par qid", english="Different"),
-                   CorpusRecord("other", "fr", "Par texte", english="English")]
+                   CorpusRecord("q", "nl", "Par qid", english="Different"),
+                   CorpusRecord("other", "nl", "Par texte", english="English")]
         output, report = match_engine_catalog({"English": ""}, records)
         self.assertEqual(output["English"], "Par qid")
         self.assertEqual(report["translated"], 1)
@@ -281,11 +266,11 @@ class EngineTests(unittest.TestCase):
     def test_structural_matching_converts_runtime_ram_placeholder(self):
         source = "Wild %s\nappeared!"
         english = "{text_start}Wild @{text_ram wEnemyMonNick}{text_start}<LINE>appeared!<PROMPT>"
-        french = "{text_start}Un @{text_ram wEnemyMonNick}{text_start}<LINE>sauvage apparaît!<PROMPT>"
+        target_text = "{text_start}Un @{text_ram wEnemyMonNick}{text_start}<LINE>sauvage apparaît!<PROMPT>"
         output, report = match_engine_catalog(
             {source: ""},
             [Alignment("wild", "both", CorpusRecord("wild", "en", english),
-                       CorpusRecord("wild", "fr", french), "qid")],
+                       CorpusRecord("wild", "nl", target_text), "qid")],
         )
         self.assertEqual(output[source], "Un %s\nsauvage apparaît!")
         self.assertEqual(report["auto_structural"], 1)
@@ -298,14 +283,14 @@ class EngineTests(unittest.TestCase):
     def test_semantic_printf_anchor_converts_typed_dynamic_tokens(self):
         source = "%s\nlearned\n%d!"
         english = "{text_start}<USER><LINE>learned<CONT>@{text_decimal hNum}{text_start}!<PROMPT>"
-        french = "{text_start}<USER><LINE>a appris<CONT>@{text_decimal hNum}{text_start}!<PROMPT>"
+        target_text = "{text_start}<USER><LINE>a appris<CONT>@{text_decimal hNum}{text_start}!<PROMPT>"
         qid = "rb.test.SemanticPrintf"
         row_value = Alignment(
             qid, "both", CorpusRecord(qid, "en", english),
-            CorpusRecord(qid, "fr", french), "qid", target_lang="fr",
+            CorpusRecord(qid, "nl", target_text), "qid", target_lang="nl",
         )
         anchors = {source: {"qid": qid, "extraction": {"kind": "full", "index": 0}}}
-        output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="fr")
+        output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="nl")
         self.assertEqual(output[source], "%s\na appris\v%d!")
         self.assertEqual(report["details"][source], "semantic")
         self.assertEqual(report["provenance"][source]["qid"], qid)
@@ -313,14 +298,14 @@ class EngineTests(unittest.TestCase):
     def test_semantic_printf_anchor_restores_literal_percent_and_exact_formatting(self):
         source = "%% %s\nlearned\n%03d!"
         english = "{text_start}%% <USER><LINE>learned<CONT>@{text_decimal hNum}{text_start}!<PROMPT>"
-        french = "{text_start}%% <USER><LINE>a appris<CONT>@{text_decimal hNum}{text_start}!<PROMPT>"
+        target_text = "{text_start}%% <USER><LINE>a appris<CONT>@{text_decimal hNum}{text_start}!<PROMPT>"
         qid = "rb.test.SemanticPrintfFormatting"
         row_value = Alignment(
             qid, "both", CorpusRecord(qid, "en", english),
-            CorpusRecord(qid, "fr", french), "qid", target_lang="fr",
+            CorpusRecord(qid, "nl", target_text), "qid", target_lang="nl",
         )
         anchors = {source: {"qid": qid, "extraction": {"kind": "full", "index": 0}}}
-        output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="fr")
+        output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="nl")
         self.assertEqual(output[source], "%% %s\na appris\v%03d!")
         self.assertEqual(printf_directives(output[source]), ["%%", "%s", "%03d"])
         self.assertEqual(check_printf_directives(source, output[source]), [])
@@ -340,9 +325,9 @@ class EngineTests(unittest.TestCase):
         for label, target in targets.items():
             row_value = Alignment(
                 "q", "both", CorpusRecord("q", "en", english),
-                CorpusRecord("q", "fr", target), "qid", target_lang="fr",
+                CorpusRecord("q", "nl", target), "qid", target_lang="nl",
             )
-            output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="fr")
+            output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="nl")
             self.assertEqual(output[source], "", label)
             self.assertEqual(report["details"][source], "semantic_unresolved", label)
 
@@ -351,11 +336,11 @@ class EngineTests(unittest.TestCase):
         row_value = Alignment(
             "q.dynamic", "both",
             CorpusRecord("q.dynamic", "en", "A {text_ram x}"),
-            CorpusRecord("q.dynamic", "fr", "Un {text_ram x}"),
-            "qid", target_lang="fr",
+            CorpusRecord("q.dynamic", "nl", "Un {text_ram x}"),
+            "qid", target_lang="nl",
         )
         anchors = {source: {"qid": "q.dynamic", "extraction": {"kind": "full", "index": 0}}}
-        output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="fr")
+        output, report = match_engine_catalog({source: ""}, [row_value], semantic_anchors=anchors, target_lang="nl")
         self.assertEqual(output[source], "Un {RAM:x}")
         self.assertEqual(report["details"][source], "semantic")
 
@@ -363,10 +348,10 @@ class EngineTests(unittest.TestCase):
         source = "FIGHT"
         anchor = {source: {"qid": "q.duplicate", "extraction": {"kind": "full", "index": 0}}}
         rows = [
-            Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "fr", "COMBAT"), "qid"),
-            Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "fr", "COMBAT"), "qid"),
+            Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "nl", "COMBAT"), "qid"),
+            Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "nl", "COMBAT"), "qid"),
         ]
-        output, report = match_engine_catalog({source: ""}, rows, semantic_anchors=anchor, target_lang="fr")
+        output, report = match_engine_catalog({source: ""}, rows, semantic_anchors=anchor, target_lang="nl")
         self.assertEqual(output[source], "")
         self.assertEqual(report["details"][source], "semantic_unresolved")
         self.assertEqual(report["fallback_english"], 1)
@@ -376,16 +361,16 @@ class EngineTests(unittest.TestCase):
         anchor = {source: {"qid": "q.duplicate", "extraction": {"kind": "full", "index": 0}}}
         cases = (
             [
-                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "fr", "COMBAT"), "qid"),
-                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "fr", "KAMPF"), "qid"),
+                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "nl", "COMBAT"), "qid"),
+                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "nl", "KAMPF"), "qid"),
             ],
             [
-                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "fr", None), "qid"),
-                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "fr", "COMBAT"), "qid"),
+                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "nl", None), "qid"),
+                Alignment("q.duplicate", "both", CorpusRecord("q.duplicate", "en", "FIGHT"), CorpusRecord("q.duplicate", "nl", "COMBAT"), "qid"),
             ],
         )
         for rows in cases:
-            output, report = match_engine_catalog({source: ""}, rows, semantic_anchors=anchor, target_lang="fr")
+            output, report = match_engine_catalog({source: ""}, rows, semantic_anchors=anchor, target_lang="nl")
             self.assertEqual(output[source], "")
             self.assertEqual(report["details"][source], "semantic_unresolved")
             self.assertEqual(report["fallback_english"], 1)
@@ -397,9 +382,9 @@ class EngineTests(unittest.TestCase):
         wrong_type = "Valeur {text_decimal wMoney} coûte {text_decimal wOther}"
         records = [
             Alignment("order", "both", CorpusRecord("order", "en", english),
-                      CorpusRecord("order", "fr", wrong_order), "qid"),
+                      CorpusRecord("order", "nl", wrong_order), "qid"),
             Alignment("type", "both", CorpusRecord("type", "en", english),
-                      CorpusRecord("type", "fr", wrong_type), "qid"),
+                      CorpusRecord("type", "nl", wrong_type), "qid"),
         ]
         output, report = match_engine_catalog({source: ""}, records)
         self.assertEqual(output[source], "")

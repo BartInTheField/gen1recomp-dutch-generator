@@ -24,7 +24,7 @@ QBIKE_COOL = "rb.BikeShop.BikeShopYoungsterCoolBikeText"
 
 def row(qid, value):
     source = CorpusRecord(qid, "en", "source")
-    target = CorpusRecord(qid, "fr", value)
+    target = CorpusRecord(qid, "nl", value)
     return Alignment(qid, "red", source, target, "qid")
 
 

@@ -8,30 +8,19 @@ ROOT_DIR=$(CDPATH= cd "$SCRIPT_DIR/.." && pwd)
 POKE_CORPUS=${POKE_CORPUS:-"$ROOT_DIR/../poke-corpus"}
 MODKIT_WORKSHEET=${MODKIT_WORKSHEET:-"$ROOT_DIR/.cache/complete-modkit-worksheet"}
 ENGINE_SOURCE=${ENGINE_SOURCE:-"$ROOT_DIR/.cache/dependencies/gen1recomp/src"}
-TARGET_LANG=${TARGET_LANG:-fr}
+TARGET_LANG=${TARGET_LANG:-nl}
 case "$TARGET_LANG" in
-  ja|JA|jpn|JPN|ja-Hrkt|ja-hrkt) TARGET_LANG=ja-Hrkt ;;
-  DEU|deu) TARGET_LANG=de ;;
-  SPA|spa) TARGET_LANG=es ;;
-  ITA|ita) TARGET_LANG=it ;;
   NLD|nld|DUT|dut|dutch|Dutch|NL) TARGET_LANG=nl ;;
-  FR|fra|FRA) TARGET_LANG=fr ;;
 esac
 TARGET_NAME=${TARGET_NAME:-}
 MOD_ID=${MOD_ID:-}
 
-if [ "$TARGET_LANG" = fr ]; then
-    LANG_DIR="$ROOT_DIR/.cache/build"
-    OVERRIDES=${OVERRIDES:-"$ROOT_DIR/overrides/overrides.json"}
-    ENGINE_OVERRIDES=${ENGINE_OVERRIDES:-"$ROOT_DIR/overrides/engine_overrides.json"}
-else
-    LANG_DIR="$ROOT_DIR/.cache/build/$TARGET_LANG"
-    OVERRIDES=${OVERRIDES:-"$ROOT_DIR/overrides/$TARGET_LANG/overrides.json"}
-    ENGINE_OVERRIDES=${ENGINE_OVERRIDES:-"$ROOT_DIR/overrides/$TARGET_LANG/engine_overrides.json"}
-fi
+LANG_DIR="$ROOT_DIR/.cache/build/$TARGET_LANG"
+OVERRIDES=${OVERRIDES:-"$ROOT_DIR/overrides/$TARGET_LANG/overrides.json"}
+ENGINE_OVERRIDES=${ENGINE_OVERRIDES:-"$ROOT_DIR/overrides/$TARGET_LANG/engine_overrides.json"}
 
 BUILD_DIR=${BUILD_DIR:-"$LANG_DIR"}
-if [ -n "${REPORT_DIR:-}" ]; then :; elif [ "$TARGET_LANG" = fr ]; then REPORT_DIR="$ROOT_DIR/.cache/reports"; else REPORT_DIR="$ROOT_DIR/.cache/reports/$TARGET_LANG"; fi
+REPORT_DIR=${REPORT_DIR:-"$ROOT_DIR/.cache/reports/$TARGET_LANG"}
 
 RECORDS="$BUILD_DIR/records.json"
 ALIGNED="$BUILD_DIR/aligned.json"

@@ -11,22 +11,20 @@ from .generate import generate_lua
 from .validate import release_gate, validate
 from .roms import catalog_roms, import_rom, import_all
 from .mod import generate_mod
-from .disassembly_audit import run_audit
 from .engine_backlog import run_backlog
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="fr-pipeline")
+    p = argparse.ArgumentParser(prog="nl-pipeline")
     sub = p.add_subparsers(dest="command", required=True)
-    parse = sub.add_parser("parse"); parse.add_argument("corpus"); parse.add_argument("-o", "--output", required=True); parse.add_argument("--target-lang", default="fr")
-    al = sub.add_parser("align"); al.add_argument("records"); al.add_argument("-o", "--output", required=True); al.add_argument("--target-lang", default="fr"); al.add_argument("--overrides", "--worksheet", dest="overrides")
+    parse = sub.add_parser("parse"); parse.add_argument("corpus"); parse.add_argument("-o", "--output", required=True); parse.add_argument("--target-lang", default="nl")
+    al = sub.add_parser("align"); al.add_argument("records"); al.add_argument("-o", "--output", required=True); al.add_argument("--target-lang", default="nl"); al.add_argument("--overrides", "--worksheet", dest="overrides")
     gen = sub.add_parser("generate"); gen.add_argument("aligned"); gen.add_argument("-o", "--output", required=True); gen.add_argument("--mod-id", default=None); gen.add_argument("--target-name", default=None); gen.add_argument("--target-lang", default=None); gen.add_argument("--overrides", "--worksheet", dest="overrides"); gen.add_argument("--modkit-worksheet"); gen.add_argument("--engine-catalog"); gen.add_argument("--engine-overrides", default=None); gen.add_argument("--engine-source"); gen.add_argument("--engine-scope"); gen.add_argument("--semantic-anchors"); gen.add_argument("--report")
     refresh = sub.add_parser("refresh"); refresh.add_argument("aligned"); refresh.add_argument("--mod", required=True); refresh.add_argument("--overrides", "--worksheet", dest="overrides")
     val = sub.add_parser("validate"); val.add_argument("aligned"); val.add_argument("--release", action="store_true"); val.add_argument("--version", choices=("red", "blue")); val.add_argument("--report"); val.add_argument("--charmap", help="JSON glyph->byte map required for release"); val.add_argument("--coverage", help="modkit join coverage JSON required for release")
     cat = sub.add_parser("catalog"); cat.add_argument("--red", required=True); cat.add_argument("--blue", required=True); cat.add_argument("-o", "--output", required=True)
     imp = sub.add_parser("import"); imp.add_argument("version", choices=("red", "blue")); imp.add_argument("rom"); imp.add_argument("--gen1recomp", required=True); imp.add_argument("--out", required=True); imp.add_argument("--assets", required=True)
     all_imp = sub.add_parser("import-all"); all_imp.add_argument("--red", required=True); all_imp.add_argument("--blue", required=True); all_imp.add_argument("--gen1recomp", required=True); all_imp.add_argument("--cache-root", required=True)
-    sub.add_parser("audit-disassemblies", help="developer-only private localized disassembly audit")
     backlog = sub.add_parser("engine-backlog", help="developer-only private unresolved engine-string backlog")
     backlog.add_argument("--language", "--target-lang", dest="language", default=None)
     backlog.add_argument("--checkout", help="private Gen1Recomp checkout (defaults to .cache/dependencies/gen1recomp)")
@@ -40,9 +38,6 @@ def main(argv=None) -> int:
         import_rom(args.version, args.rom, args.gen1recomp, args.out, args.assets); return 0
     if args.command == "import-all":
         import_all({"red": args.red, "blue": args.blue}, args.gen1recomp, args.cache_root); return 0
-    if args.command == "audit-disassemblies":
-        run_audit()
-        return 0
     if args.command == "engine-backlog":
         try:
             report = run_backlog(
@@ -76,11 +71,11 @@ def main(argv=None) -> int:
     inferred_lang = None
     for row in raw:
         en = CorpusRecord(row.get("qid"), "en", row.get("english", ""), row.get("game", "red"))
-        lang = row.get("target_lang") or ("fr" if "french" in row else None) or "fr"
+        lang = row.get("target_lang") or "nl"
         if inferred_lang is None: inferred_lang = lang
         if lang != inferred_lang:
             raise ValueError(f"aligned JSON contains mixed target languages: {inferred_lang} and {lang}")
-        value = row.get("translation", row.get("french"))
+        value = row.get("translation")
         target = CorpusRecord(row.get("qid"), lang, value, row.get("game", "red")) if value is not None else None
         items.append(Alignment(row.get("qid", ""), row.get("game", "red"), en, target, row.get("method", "qid"), row.get("override"), lang, row.get("provenance", {})))
     requested_lang = canonical_language(args.target_lang) if getattr(args, "target_lang", None) else None
@@ -91,11 +86,11 @@ def main(argv=None) -> int:
     if args.command == "generate":
         output = Path(args.output)
         if output.suffix == ".lua":
-            generate_lua(items, output, inferred_lang or "fr")
+            generate_lua(items, output, inferred_lang or "nl")
         else:
-            target_lang = canonical_language(args.target_lang or inferred_lang or "fr")
+            target_lang = canonical_language(args.target_lang or inferred_lang or "nl")
             generate_mod(items, output, args.mod_id or f"translation-{target_lang.lower()}", language=target_lang, modkit_worksheet=args.modkit_worksheet, report_path=args.report,
-                         engine_catalog=args.engine_catalog, engine_overrides=args.engine_overrides or (f"overrides/{target_lang}/engine_overrides.json" if target_lang != "fr" else "overrides/engine_overrides.json"),
+                         engine_catalog=args.engine_catalog, engine_overrides=args.engine_overrides or f"overrides/{target_lang}/engine_overrides.json",
                          semantic_anchors=args.semantic_anchors,
                          engine_source=args.engine_source, engine_scope=args.engine_scope,
                          target_name=args.target_name,

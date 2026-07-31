@@ -29,22 +29,17 @@ class Alignment:
     qid: str
     game: str
     english: CorpusRecord
-    french: CorpusRecord | None
+    target: CorpusRecord | None
     method: str
     override: str | None = None
-    target_lang: str = "fr"
+    target_lang: str = "nl"
     provenance: dict[str, Any] = field(default_factory=dict)
-
-    @property
-    def target(self) -> CorpusRecord | None:
-        """Generic name for the target record (``french`` remains a legacy API)."""
-        return self.french
 
     @property
     def translation(self) -> str | None:
         if self.override is not None:
             return self.override
-        return self.french.value if self.french else None
+        return self.target.value if self.target else None
 
     def as_dict(self) -> dict[str, Any]:
         row = {
@@ -55,10 +50,6 @@ class Alignment:
             "translation": self.translation,
             "method": self.method,
         }
-        # Keep the old key in French aligned files so existing worksheets and
-        # scripts remain readable.  New languages use only translation.
-        if self.target_lang == "fr":
-            row["french"] = self.translation
         if self.override is not None:
             row["override"] = self.override
         if self.provenance:
