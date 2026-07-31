@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gen1recomp-dutch-generator"
-version = "0.0.1"
+version = "0.0.2"
 description = "Dutch translation mod generator for Gen1Recomp"
 requires-python = ">=3.11"
 

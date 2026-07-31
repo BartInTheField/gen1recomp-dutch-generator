@@ -162,6 +162,18 @@ MANUAL = {
 }
 
 
+# Person and organisation proper nouns must survive machine translation intact,
+# otherwise the engine mangles them (OAK->EIK, ROCKET->RAKET, MISTY->MISTIG,
+# LANCE->LANS). They are shielded like control tokens during translation.
+PROTECT_NAMES = (
+    "OAK", "ROCKET", "MISTY", "LANCE", "BROCK", "SURGE", "ERIKA", "KOGA",
+    "SABRINA", "BLAINE", "GIOVANNI", "SILPH", "BILL", "DAISY", "FUJI", "GARY",
+    "BRUNO", "LORELEI", "AGATHA",
+)
+NAME_RE = re.compile(r"(?<![A-Za-z])(?:" + "|".join(PROTECT_NAMES) + r")(?![A-Z])")
+PROTECT_RE = re.compile(TOKEN_RE.pattern + "|" + NAME_RE.pattern)
+
+
 def base_qid(qid: str) -> str:
     return qid.split("^", 1)[0]
 
@@ -197,7 +209,7 @@ def protect(text: str) -> tuple[str, list[str]]:
         parts.append(match.group(0))
         return f"⟦{len(parts) - 1}⟧"
 
-    return TOKEN_RE.sub(repl, text), parts
+    return PROTECT_RE.sub(repl, text), parts
 
 
 def restore(text: str, parts: list[str]) -> str:
@@ -238,6 +250,9 @@ def plain_alpha(text: str) -> str:
 def is_valid_translation(source: str, target: str) -> bool:
     if critical_tokens(source) != critical_tokens(target):
         return False
+    for name in set(NAME_RE.findall(source)):
+        if source.count(name) != target.count(name):
+            return False
     source_term = terminator(source)
     target_term = terminator(target)
     if source_term != target_term:
@@ -351,6 +366,14 @@ def scrub_cache(cache: dict[str, str]) -> int:
             removed += 1
             continue
         if not is_valid_translation(source, target):
+            del cache[source]
+            removed += 1
+            continue
+        corrupted_name = any(
+            source.count(name) != target.count(name)
+            for name in set(NAME_RE.findall(source))
+        )
+        if corrupted_name:
             del cache[source]
             removed += 1
             continue

@@ -140,7 +140,7 @@ def generate_mod(items: Iterable[Alignment], destination: str | Path, mod_id: st
         f"{display_name} for Pokémon Red and Blue, generated from PokeCorpus. "
         "Some special characters may not display correctly in game, and some text remains untranslated."
     )
-    manifest_body = {"id": mod_id, "name": display_name, "version": project_version(), "api": 2, "entry": "main.lua", "profile": "content", "game_version": ">=0.0.0-dev <1.0.0", "category": "GAMEPLAY", "priority": TRANSLATION_MOD_PRIORITY, "dependencies": [], "optional_dependencies": [], "conflicts": [], "description": description}
+    manifest_body = {"id": mod_id, "name": display_name, "version": project_version(), "api": 2, "entry": "main.lua", "profile": "content", "game_version": ">=0.0.0-dev", "category": "GAMEPLAY", "priority": TRANSLATION_MOD_PRIORITY, "dependencies": [], "optional_dependencies": [], "conflicts": [], "description": description}
     manifest = json.dumps(manifest_body, ensure_ascii=False, indent=2) + "\n"
     (destination / "manifest.json").write_text(manifest, encoding="utf-8")
     if report_path and join_report is not None:
