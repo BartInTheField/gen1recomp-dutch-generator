@@ -1,0 +1,9 @@
+# Optional local ROM paths for build_translation.py.
+# Copy to rom_paths.toml and edit. Paths stay private/gitignored.
+
+[rom]
+red = "/absolute/path/to/PokemonRed.gb"
+blue = "/absolute/path/to/PokemonBlue.gb"
+
+# Dutch builds skip localized-font extraction in v0.0.1.
+[localized]
