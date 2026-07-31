@@ -135,10 +135,10 @@
       "override": "GEBRUIK<NEXT>WEGGOOIEN@"
     },
     "rb.text_boxes.BattleMenuText": {
-      "override": "VECHT <PK><MN><NEXT>ITEM RENNEN@"
+      "override": "VECHT <PK><MN><NEXT>ITEM  REN@"
     },
     "rb.text_boxes.SafariZoneBattleMenuText": {
-      "override": "BAL×       AAS<NEXT>GOOI STEEN  RENNEN@"
+      "override": "BAL×        AAS<NEXT>GOOI STEEN  REN@"
     },
     "rb.text_boxes.SwitchStatsCancelText": {
       "override": "WISSEL<NEXT>STATS<NEXT>ANNULEREN@"

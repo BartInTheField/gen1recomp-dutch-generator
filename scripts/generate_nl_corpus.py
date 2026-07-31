@@ -113,7 +113,7 @@ MANUAL = {
     "CANCEL": "ANNULEREN",
     "FIGHT": "VECHT",
     "ITEM": "ITEM",
-    "RUN": "RENNEN",
+    "RUN": "REN",
     "PKMN": "PKMN",
     "YES": "JA",
     "NO": "NEE",
