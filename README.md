@@ -4,9 +4,11 @@ Dutch-only fork of the Gen1Recomp translation mod generator.
 
 ## Release
 
-Ready-to-import mod:
+Download the ready-to-import mod from the GitHub release:
 
-[`dist/translation-nl-0.0.1.zip`](dist/translation-nl-0.0.1.zip)
+https://github.com/BartInTheField/gen1recomp-dutch-generator/releases/tag/v0.0.1
+
+Asset: `translation-nl-0.0.1.zip`
 
 Coverage for this build:
 

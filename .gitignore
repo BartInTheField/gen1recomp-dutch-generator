@@ -45,7 +45,3 @@ __pycache__/
 *.py[cod]
 /venv/
 /.venv/
-
-# Ship the Dutch release archive in this fork.
-!/dist/
-!/dist/translation-nl-0.0.1.zip
